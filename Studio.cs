@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Linq;
 using System.IO;
 using System.Drawing;
@@ -116,7 +116,7 @@ class ScenePlot:Control {
 }
 
 
-class Studio:Form {
+partial class Studio:Form {
  public class Pair {public string source,original,zh;}
  public class Batch {public string id;public string[] texts;}
  static readonly Encoding utf=new UTF8Encoding(false);
@@ -137,20 +137,46 @@ class Studio:Form {
  Timer timer=new Timer{Interval=1800};
  
  DateTime last,stamp;
- public Studio(string path){
- Text="FieldView  /  "+Path.GetFileName(path);Font=new Font("Microsoft YaHei UI",9.5f);StartPosition=FormStartPosition.CenterScreen;
+  string project;
+ bool projectReady;
+ public IEnumerable<Pair> CurrentPairs {get{return db.Values;}} void SetProject(string exe){project=ProjectDirectory(exe);Directory.CreateDirectory(project);} public static string ProjectDirectory(string exe){
+ string id;
+ using(var sha=System.Security.Cryptography.SHA256.Create())id=BitConverter.ToString(sha.ComputeHash(Encoding.UTF8.GetBytes(Path.GetFullPath(exe).ToUpperInvariant()))).Replace("-","");
+ return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"FieldView","Games",id);
+ }
+ string ProjectFile(string name){return Path.Combine(project,name);}
+ void LoadProject(){
+ var f=ProjectFile("terms.txt");if(File.Exists(f))terms.Text=File.ReadAllText(f);
+ var table=ProjectFile("entries.json");if(File.Exists(table))Merge(table);
+ RefreshList();projectReady=true;
+ terms.TextChanged+=(s,e)=>{try{Write(ProjectFile("terms.txt"),terms.Text);}catch(Exception ex){note.Text=ex.Message;}};
+ if(!standalone){
+ apply.Checked=File.Exists(ProjectFile("replace.on"));
+ Commit();
+ }
+ }
+ void SaveProject(){
+ if(!projectReady)return;
+ Write(ProjectFile("entries.json"),json.Serialize(db.Values.ToArray()));
+ if(!standalone){
+ var file=ProjectFile("replace.on");
+ if(apply.Checked)Write(file,"1");else if(File.Exists(file))File.Delete(file);
+ }
+ dirty=false;
+ }
+ public Studio(string path,bool linked,bool extract){standalone=!linked;canExtract=extract;SetProject(path);Text="FieldView  /  "+Path.GetFileName(path);Font=new Font("Microsoft YaHei UI",9.5f);StartPosition=FormStartPosition.CenterScreen;
  ClientSize=new Size(954,628);FormBorderStyle=FormBorderStyle.FixedSingle;MaximizeBox=false;BackColor=Color.FromArgb(241,246,250);
  root=Path.GetDirectoryName(path);data=Path.Combine(root,Path.GetFileNameWithoutExtension(path)+"_Data");store=Path.Combine(root,@"BepInEx\config\FieldViewLive");
- Directory.CreateDirectory(store);
+ if(!standalone)Directory.CreateDirectory(store);
  tabs.SetBounds(12,12,930,554);Controls.Add(tabs);tabs.TabPages.Add(texts);tabs.TabPages.Add(map);
  Add(this,note,22,574,905,50,"点击「提取文本」读取本地资源。勾选采集后再进入游戏，能记录界面实际出现的文本。");
  Btn(texts,"提取文本",12,12,103,Extract);
  Add(texts,runtime,130,13,116,33,"采集界面");Add(texts,apply,246,13,122,33,"替换原文");apply.CheckedChanged+=(s,e)=>Act(Commit);
  Add(texts,query,368,16,220,29,"");query.TextChanged+=(s,e)=>RefreshList();
- Add(texts,only,602,13,90,33,"未翻译");only.CheckedChanged+=(s,e)=>RefreshList();
+ Add(texts,only,602,13,101,33,"未翻译");only.CheckedChanged+=(s,e)=>RefreshList();
  Add(texts,counts,700,19,205,27,"0 条");
  Add(texts,list,12,58,896,396,"");list.View=View.Details;list.FullRowSelect=true;list.HideSelection=false;list.Columns.Add("来源",185);list.Columns.Add("原文",345);list.Columns.Add("简体中文",336);list.DoubleClick+=(s,e)=>Act(Edit);
- Btn(texts,"导出原文",12,470,115,Export);Btn(texts,"加载译文",138,470,105,Import);Btn(texts,"编辑所选",255,470,105,Edit);
+ Btn(texts,"导出原文",12,470,115,Export);Btn(texts,"加载译文",138,470,111,Import);Btn(texts,"编辑所选",255,470,105,Edit);
  Btn(texts,"导出对照表",391,470,146,()=>ExportTable(false));
  Btn(texts,"打开目录",735,470,130,()=>Process.Start("explorer.exe",store));
  Add(map,plot,10,48,652,424,"");Add(map,locations,674,48,237,423,"");
@@ -164,8 +190,8 @@ class Studio:Form {
  locations.Click+=(s,e)=>{if(locations.SelectedItem is Pin){plot.SelectMark(((Pin)locations.SelectedItem).m);follow.Checked=true;}};
  tabs.SelectedIndexChanged+=(s,e)=>{note.Text=tabs.SelectedTab==map?"仅按名称或标签推断玩家与事件。右键点位可标注。本视图是坐标投影，不含地形贴图。":"双击一行编辑。选中少量文本后可交给本机 Codex。";Act(Tick);};
  timer.Tick+=(s,e)=>Act(Tick);timer.Start();
- FormClosed+=(s,e)=>{timer.Stop();timer.Dispose();try{File.Delete(Path.Combine(store,"watch.txt"));}catch(IOException){}};
- Act(()=>{ReadSaved();RefreshList();var t=new FileInfo(Path.Combine(store,"table.tsv"));apply.Checked=t.Exists&&t.Length>0;});
+ FormClosed+=(s,e)=>{timer.Stop();timer.Dispose();if(standalone)return;try{File.Delete(Path.Combine(store,"watch.txt"));}catch(IOException){}};
+ Build();LoadProject();
  }
  class Pin {public ScenePlot.Mark m;public override string ToString(){return (m.kind=="P"?"玩家?  ":m.kind=="E"?"事件?  ":"物体  ")+m.name;}}
  void Add(Control box,Control child,int x,int y,int w,int h,string label){child.Text=label;child.SetBounds(x,y,w,h);box.Controls.Add(child);}
@@ -176,8 +202,8 @@ class Studio:Form {
  foreach(var m in plot.marks.Where(x=>lookup.Text==""?x.kind!="O":x.name.IndexOf(lookup.Text,StringComparison.OrdinalIgnoreCase)>=0).Take(600))locations.Items.Add(new Pin{m=m});
  locations.EndUpdate();plot.Invalidate();
  }
- void Tick(){
- string mode=(runtime.Checked||apply.Checked?"T":"")+(tabs.SelectedTab==map?"M":"");
+ void Tick(){if(standalone)return;
+ string mode=(runtime.Checked||apply.Checked?"T":"")+(page==5?"M":"");
  if(mode!="")File.WriteAllText(Path.Combine(store,"watch.txt"),mode);
  else if(File.Exists(Path.Combine(store,"watch.txt")))File.Delete(Path.Combine(store,"watch.txt"));
  string fn=Path.Combine(store,"map.tsv");
@@ -189,7 +215,7 @@ class Studio:Form {
  if(File.Exists(p)&&last!=File.GetLastWriteTimeUtc(p)){
  last=File.GetLastWriteTimeUtc(p);int n=db.Count;
  foreach(var l in File.ReadLines(p)){var a=l.Split('\t');if(a.Length==2){try{Put(Dec(a[0]),Dec(a[1]));}catch(FormatException){}}}
- if(n!=db.Count)RefreshList();}
+ if(n!=db.Count){RefreshList();SaveProject();}}
  
  }
 
@@ -214,7 +240,7 @@ class Studio:Form {
  foreach(var file in Directory.EnumerateFiles(data).Where(x=>Regex.IsMatch(Path.GetFileName(x),@"^(globalgamemanagers|level[0-9]+|.+\.assets)$"))){
  try{UnityReader.Scan(file,(name,text)=>{Put(name,text);if(text.Length>700||text.Contains("\n"))foreach(var line in text.Split('\n'))if(line.Length>=2&&line.Length<2500)Put(name+" · 行",line.TrimEnd('\r'));},scenes);}
  catch(Exception){errors++;}}
- if(scenes.Count>0)File.WriteAllLines(Path.Combine(store,"scenes.txt"),scenes,utf);
+ SaveProject();if(scenes.Count>0)File.WriteAllLines(Path.Combine(project,"scenes.txt"),scenes,utf);
  RefreshList();note.Text="共 "+db.Count+" 条去重文本，"+scenes.Count+" 个场景，跳过异常文件 "+errors+" 个。候选可能含内部标识。压缩资源请使用界面采集。";
  }finally{UseWaitCursor=false;}}
  static string Quote(string s){
@@ -225,7 +251,7 @@ class Studio:Form {
  if(d.ShowDialog()!=DialogResult.OK)return;
  if(d.FilterIndex==1)File.WriteAllText(d.FileName,json.Serialize(rows),utf);
  else File.WriteAllLines(d.FileName,new[]{"来源,原文,简体中文"}.Concat(rows.Select(x=>Quote(x.source)+","+Quote(x.original)+","+Quote(x.zh))),Encoding.UTF8);
- note.Text="已导出 "+db.Count+" 条到 "+d.FileName;}}
+ if(!blank)dirty=false;note.Text="已导出 "+db.Count+" 条到 "+d.FileName;}}
  static string Tokens(string s){return string.Join("|",Regex.Matches(s,@"</?[A-Za-z][^<>\n]*>|\{[^{}\n]{1,80}\}|%(\d+\$)?[\d.]*[sdif]|\\[A-Za-z]+\[\d+\]|\\n|\n").Cast<Match>().Select(m=>m.Value).ToArray());}
  static bool Good(string a,string b){return b!=null&&b.Length<=65536&&!b.Contains("\0")&&(b.Length==0||Tokens(a)==Tokens(b));}
  void Edit(){
@@ -259,11 +285,11 @@ class Studio:Form {
  }
  note.Text="合并译文 "+used+" 条，跳过 "+skipped+" 条无效记录。";}
  void ReadSaved(){var path=Path.Combine(store,"dictionary.json");if(File.Exists(path))Merge(path);}
- void Import(){using(var d=new OpenFileDialog{Filter="对照表 CSV / JSON|*.csv;*.json"}){if(d.ShowDialog()!=DialogResult.OK)return;Merge(d.FileName);RefreshList();Commit();apply.Checked=true;}}
- void Commit(){
+ void Import(){using(var d=new OpenFileDialog{Filter="对照表 CSV / JSON|*.csv;*.json"}){if(d.ShowDialog()!=DialogResult.OK)return;if(runningBatch)return;Merge(d.FileName);batch=null;RefreshList();Commit();if(!standalone)apply.Checked=true;}}
+ void Commit(){SaveProject();if(standalone)return;
  var done=db.Values.Where(x=>!string.IsNullOrWhiteSpace(x.zh)).ToArray();
  Write(Path.Combine(store,"dictionary.json"),json.Serialize(done));
  Write(Path.Combine(store,"table.tsv"),apply.Checked?string.Join("\n",done.Select(x=>Enc(x.original)+"\t"+Enc(x.zh)).ToArray()):"");
  File.WriteAllText(Path.Combine(store,"watch.txt"),"T");}
- static void Write(string path,string text){File.WriteAllText(path+".tmp",text,utf);if(File.Exists(path))File.Replace(path+".tmp",path,null);else File.Move(path+".tmp",path);}
+ public static void Write(string path,string text){File.WriteAllText(path+".tmp",text,utf);if(File.Exists(path))File.Replace(path+".tmp",path,null);else File.Move(path+".tmp",path);}
 }
