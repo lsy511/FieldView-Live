@@ -12,9 +12,9 @@ using Microsoft.Win32;
 using System.Diagnostics;
 
 class FieldSetup:Form {
- static string Home=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),@"Programs\FieldView-Live-11");
+ static string Home=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),@"Programs\FieldView-Live-111");
  static string Desk=Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);
- const string Reg=@"Software\Microsoft\Windows\CurrentVersion\Uninstall\FieldView-Live-11";
+ const string Reg=@"Software\Microsoft\Windows\CurrentVersion\Uninstall\FieldView-Live-111";
  static string[] names={"Mono","IL","2021.3.8","6000.0.40","6000.0.60"};
  static string[] hashes={
  "6C57A714A892EFB4E9E1FEF63D608A3391F30EC984031C465404E4EE381A0755",
@@ -28,11 +28,26 @@ class FieldSetup:Form {
  return "https://unity.bepinex.dev/libraries/"+names[i]+".zip";
  }
 
- static string Game="FieldView Live 0.11.lnk";
+ static string Game="FieldView Live 0.11.1.lnk";
  static string Self=Application.ExecutablePath;
  static bool Quiet;
  static bool Offline=Assembly.GetExecutingAssembly().GetManifestResourceInfo("full")!=null;
  static string Hash(string file){using(var f=File.OpenRead(file))using(var sha=SHA256.Create())return BitConverter.ToString(sha.ComputeHash(f)).Replace("-","");}
+ static void Download(int i,string target,Action<string> status){
+ var uri=new Uri(Url(i));
+ for(int attempt=0;attempt<2;attempt++){
+ try{
+ // .NET Framework applications compiled with an older target can default to TLS 1.0.
+ ServicePointManager.SecurityProtocol=(SecurityProtocolType)(attempt==0?3072:0);
+ using(var wc=new WebClient()){wc.DownloadFile(uri,target);}
+ return;
+ }catch(WebException ex){
+ if(attempt==0&&(ex.Status==WebExceptionStatus.SecureChannelFailure||ex.Status==WebExceptionStatus.ConnectionClosed||ex.Status==WebExceptionStatus.ConnectFailure)){
+ status("正在用系统网络设置重试 "+names[i]+".zip");continue;}
+ throw new IOException(names[i]+".zip · "+uri.Host+" ("+ex.Status+")\n可取消勾选先安装主程序，或使用完整离线包。",ex);
+ }
+ }
+ }
  static void CopyFiles(string dir,Action<string> status,bool deps){
  using(var stream=Assembly.GetExecutingAssembly().GetManifestResourceStream(Offline?"full":"core"))
  using(var zip=new ZipArchive(stream,ZipArchiveMode.Read)){
@@ -52,12 +67,12 @@ class FieldSetup:Form {
  if(File.Exists(local))File.Copy(local,target);
  else{
  status("正在从上游下载 "+name+"   ·   "+(i+1)+" / 5");
- using(var wc=new WebClient()){wc.DownloadFile(Url(i),target);}
+ Download(i,target,status);
  }}
  if(Hash(target)!=hashes[i])throw new IOException("依赖校验失败："+name);
  }}
  static string AppFile(string rel){return Path.Combine(Home,rel);}
- static string UninstallLink=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Programs),"卸载 FieldView Live 0.11.lnk");
+ static string UninstallLink=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Programs),"卸载 FieldView Live 0.11.1.lnk");
  static void Links(){
  dynamic shell=Activator.CreateInstance(Type.GetTypeFromProgID("WScript.Shell"));
  dynamic link=shell.CreateShortcut(Path.Combine(Desk,Game));
@@ -66,7 +81,7 @@ class FieldSetup:Form {
  un.TargetPath=AppFile("Uninstall.exe");un.Arguments="/remove";un.WorkingDirectory=Path.GetTempPath();un.Save();
  }static void Install(Action<string> status,bool deps){
  if(!Environment.Is64BitOperatingSystem)throw new Exception("需要 Windows x64。");
- if(Directory.Exists(Home))throw new Exception("安装目录已存在。请先在 Windows 设置中卸载旧版 0.11，或备份并移走旧目录。");
+ if(Directory.Exists(Home))throw new Exception("安装目录已存在。请先在 Windows 设置中卸载旧版 0.11.1，或备份并移走旧目录。");
  if(File.Exists(UninstallLink)||(File.Exists(Path.Combine(Desk,Game))))throw new IOException("桌面或开始菜单已有同名快捷方式，请先重命名。");
  string stage=Home+"-"+Guid.NewGuid().ToString("N");
  Directory.CreateDirectory(stage);
@@ -78,8 +93,8 @@ class FieldSetup:Form {
  File.WriteAllLines(Path.Combine(stage,"files.txt"),manifest.ToArray());
  Directory.Move(stage,Home);
  using(var k=Registry.CurrentUser.CreateSubKey(Reg)){
- k.SetValue("DisplayName","FieldView Live 0.11 测试版");
- k.SetValue("DisplayVersion","0.11");k.SetValue("InstallLocation",Home);
+ k.SetValue("DisplayName","FieldView Live 0.11.1 测试版");
+ k.SetValue("DisplayVersion","0.11.1");k.SetValue("InstallLocation",Home);
  k.SetValue("DisplayIcon",AppFile(@"Guest\FieldViewLive.exe"));
  k.SetValue("UninstallString","\""+AppFile("Uninstall.exe")+"\" /remove");
  }
@@ -116,11 +131,11 @@ class FieldSetup:Form {
  }
  Button install=new Button();Label status=new Label();CheckBox opt=new CheckBox();bool busy=false;
  FieldSetup(){
- Icon=System.Drawing.Icon.ExtractAssociatedIcon(Application.ExecutablePath);Text="FieldView Live 0.11   /   安装";ClientSize=new Size(590,378);BackColor=Color.White;
+ Icon=System.Drawing.Icon.ExtractAssociatedIcon(Application.ExecutablePath);Text="FieldView Live 0.11.1   /   安装";ClientSize=new Size(590,378);BackColor=Color.White;
  Font=new Font("Microsoft YaHei UI",10);FormBorderStyle=FormBorderStyle.FixedDialog;
  MaximizeBox=false;StartPosition=FormStartPosition.CenterScreen;
  Color teal=Color.FromArgb(0,103,93);
- Label title=new Label{Text="   FieldView Live    /    0.11   测试版",BackColor=Color.FromArgb(20,57,62),ForeColor=Color.White,Font=new Font(Font.FontFamily,17,FontStyle.Bold),TextAlign=ContentAlignment.MiddleLeft};
+ Label title=new Label{Text="   FieldView Live    /    0.11.1   测试版",BackColor=Color.FromArgb(20,57,62),ForeColor=Color.White,Font=new Font(Font.FontFamily,17,FontStyle.Bold),TextAlign=ContentAlignment.MiddleLeft};
  title.SetBounds(0,0,590,78);Controls.Add(title);
  Label intro=new Label{Text="桌面打开 FieldView Live，选择可信的单机游戏。启动前请备份存档。"+"\n\n安装到当前用户目录\n"+Home};
  intro.SetBounds(25,98,545,106);Controls.Add(intro);
@@ -144,7 +159,7 @@ class FieldSetup:Form {
  Application.EnableVisualStyles();Quiet=Array.IndexOf(args,"/quiet")>=0;
  try{
  if(Array.IndexOf(args,"/remove")>=0||String.Equals(Self,AppFile("Uninstall.exe"),StringComparison.OrdinalIgnoreCase)){Environment.CurrentDirectory=Path.GetTempPath();
- if(Quiet||MessageBox.Show("卸载 FieldView 0.11 及随附依赖？请先退出程序。","FieldView",MessageBoxButtons.YesNo)==DialogResult.Yes){Remove();if(!Quiet)MessageBox.Show("已卸载。个人翻译和词典已保留。","FieldView");}
+ if(Quiet||MessageBox.Show("卸载 FieldView 0.11.1 及随附依赖？请先退出程序。","FieldView",MessageBoxButtons.YesNo)==DialogResult.Yes){Remove();if(!Quiet)MessageBox.Show("已卸载。个人翻译和词典已保留。","FieldView");}
  }else if(Quiet)Install(s=>{},Array.IndexOf(args,"/core")<0||Offline);
  else Application.Run(new FieldSetup());
  return 0;

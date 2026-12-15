@@ -30,5 +30,5 @@ foreach($f in 'FieldViewLive.exe','FieldViewIL.dll','FieldViewMono.dll','Mono.Ce
 }
 $zip="$stage.zip"
 [IO.Compression.ZipFile]::CreateFromDirectory($stage.FullName,$zip)
-& $Csc /nologo /target:winexe /platform:x64 /win32icon:FV.ico /r:System.IO.Compression.dll /r:System.IO.Compression.FileSystem.dll /r:Microsoft.CSharp.dll "/resource:$zip,core" /out:dist\FieldView-Setup-0.11.exe Setup.cs
+& $Csc /nologo /target:winexe /platform:x64 /win32icon:FV.ico /r:System.IO.Compression.dll /r:System.IO.Compression.FileSystem.dll /r:Microsoft.CSharp.dll "/resource:$zip,core" /out:dist\FieldView-Setup-0.11.1.exe Setup.cs
 if($LASTEXITCODE){throw 'Installer compilation failed'}

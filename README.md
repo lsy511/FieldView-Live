@@ -1,6 +1,8 @@
 # FieldView Live 0.11 · Windows 单机版
 
-[下载 Windows x64 安装程序](https://github.com/lsy511/FieldView-Live/raw/refs/heads/main/downloads/FieldView-Setup-0.11.exe) · [九款游戏的历史字段记录](FieldView-9.csv)
+[下载 Windows x64 安装程序](https://github.com/lsy511/FieldView-Live/raw/refs/heads/main/downloads/FieldView-Setup-0.11.1.exe) · [九款游戏的历史字段记录](FieldView-9.csv)
+
+安装器 0.11.1 优先使用 TLS 1.2，连接协商失败时使用系统默认协议重试。保留服务器证书和 SHA-256 校验。主程序仍为 0.11。若下载失败，请查看提示中的文件和站点，可取消勾选先安装主程序。
 
 Windows x64 和 .NET Framework 4.8。使用时无需 VirtualBox 或特定计算机名。仅用于自己有权修改的离线单机游戏。启动前备份存档和游戏目录，不要载入不可信的 EXE。仅选择文件可查看静态索引，点击启动会运行该程序。
 
@@ -16,7 +18,7 @@ Windows x64 和 .NET Framework 4.8。使用时无需 VirtualBox 或特定计算�
 
 在独立虚拟机中使用缓存依赖验证安装、自动退出、单个桌面快捷方式和卸载。模拟程序验证首页启动、常用项排序、搜索、开关和日文标签。没有重新测试全部游戏、在线依赖下载或账号翻译。部分 Unity Mono、IL2CPP、Godot 和 Electron 项目需要专门适配。历史记录不代表其他版本可用。
 
-安装包 SHA-256 `8B2E42A7C8C50D74E7229877765DAD8EBDB88A101B02CD60F077DCC35B05671B`
+安装包 SHA-256 `3BB0AA9435AC26253AFD3E363435114B3DF4F76D048E9BC2CA14B25816492ABA`
 
 ## 构建
 
